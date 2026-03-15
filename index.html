@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Milk Stash Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#fdf6ee;--soft-pink:#f5d6cb;--dusty-rose:#e8b4a0;--warm-brown:#8b5e52;--deep-brown:#4a2c24;--pale-blue:#daeaf5;--sky:#a8cfe0;--white:#ffffff;--shadow:rgba(74,44,36,0.1); }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'DM Sans',sans-serif;background:var(--cream);min-height:100vh;color:var(--deep-brown);}
+  body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(circle at 20% 20%,rgba(245,214,203,0.4) 0%,transparent 50%),radial-gradient(circle at 80% 80%,rgba(218,234,245,0.4) 0%,transparent 50%);pointer-events:none;z-index:0;}
+  .container{max-width:700px;margin:0 auto;padding:24px 16px 60px;position:relative;z-index:1;}
+  header{text-align:center;margin-bottom:20px;}
+  .logo-icon{font-size:2.4rem;display:block;margin-bottom:6px;}
+  header h1{font-family:'Playfair Display',serif;font-size:2rem;color:var(--warm-brown);letter-spacing:-0.5px;}
+  header p{font-size:0.88rem;color:var(--dusty-rose);margin-top:4px;font-weight:300;}
+  /* Sync status bar */
+  .sync-bar{display:flex;align-items:center;justify-content:center;gap:7px;font-size:0.78rem;padding:7px 16px;border-radius:50px;margin:0 auto 20px;width:fit-content;transition:all 0.3s;}
+  .sync-bar.synced{background:#e8f5e8;color:#4a7a4a;}
+  .sync-bar.syncing{background:#fef9e7;color:#8a7a2a;}
+  .sync-bar.error{background:#fce8e8;color:#8a3a3a;}
+  .sync-bar.loading{background:#f0f0f0;color:#888;}
+  .sync-dot{width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0;}
+  .sync-bar.syncing .sync-dot{animation:pulse 1s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+  .summary-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px;}
+  .stat-card{background:var(--white);border-radius:16px;padding:16px 12px;text-align:center;box-shadow:0 2px 12px var(--shadow);border:1.5px solid transparent;transition:transform 0.15s;}
+  .stat-card:first-child{border-color:var(--soft-pink);}
+  .stat-card:nth-child(2){border-color:var(--pale-blue);}
+  .stat-card:last-child{border-color:#e8e0d5;}
+  .stat-card:hover{transform:translateY(-2px);}
+  .stat-value{font-family:'Playfair Display',serif;font-size:1.8rem;color:var(--warm-brown);line-height:1;}
+  .stat-label{font-size:0.72rem;color:#b08070;margin-top:5px;text-transform:uppercase;letter-spacing:0.06em;font-weight:500;}
+  .card{background:var(--white);border-radius:20px;padding:24px;box-shadow:0 2px 16px var(--shadow);margin-bottom:20px;}
+  .card-title{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--warm-brown);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+  .card-title-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+  .card-title-row .card-title{margin-bottom:0;}
+  .form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+  .form-group{display:flex;flex-direction:column;gap:5px;}
+  .form-group.full{grid-column:1/-1;}
+  label{font-size:0.78rem;font-weight:500;color:var(--warm-brown);text-transform:uppercase;letter-spacing:0.05em;}
+  input[type="date"],input[type="number"],input[type="text"]{border:1.5px solid #ead5cc;border-radius:10px;padding:10px 12px;font-family:'DM Sans',sans-serif;font-size:0.92rem;color:var(--deep-brown);background:var(--cream);outline:none;transition:border-color 0.2s;width:100%;}
+  input:focus{border-color:var(--dusty-rose);background:white;}
+  .btn{display:inline-flex;align-items:center;gap:6px;padding:11px 22px;border-radius:50px;border:none;font-family:'DM Sans',sans-serif;font-size:0.9rem;font-weight:500;cursor:pointer;transition:all 0.2s;}
+  .btn-primary{background:var(--warm-brown);color:white;width:100%;justify-content:center;margin-top:4px;}
+  .btn-primary:hover{background:var(--deep-brown);transform:translateY(-1px);}
+  .btn-use{background:var(--pale-blue);color:#4a7a9b;font-size:0.8rem;padding:6px 14px;}
+  .btn-use:hover{background:var(--sky);}
+  .btn-delete{background:#fce8e8;color:#c0504a;font-size:0.8rem;padding:6px 10px;}
+  .btn-delete:hover{background:#f5c6c6;}
+  .btn-import{background:#f0f8ec;color:#5a8a4a;font-size:0.82rem;padding:8px 16px;border:1.5px solid #c8e0be;}
+  .btn-import:hover{background:#e0f0d8;}
+  .filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center;}
+  .filter-btn{padding:6px 14px;border-radius:50px;border:1.5px solid #ead5cc;background:white;font-family:'DM Sans',sans-serif;font-size:0.8rem;color:var(--warm-brown);cursor:pointer;transition:all 0.15s;}
+  .filter-btn.active{background:var(--warm-brown);color:white;border-color:var(--warm-brown);}
+  .bag-list{display:flex;flex-direction:column;gap:10px;}
+  .bag-item{background:white;border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 1px 8px var(--shadow);border-left:4px solid var(--dusty-rose);gap:12px;}
+  .bag-item.used{border-left-color:#c8ddc8;opacity:0.65;}
+  .bag-info{flex:1;min-width:0;}
+  .bag-oz{font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--warm-brown);line-height:1;}
+  .bag-item.used .bag-oz{color:#7a9a7a;}
+  .bag-dates{font-size:0.78rem;color:#b08070;margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;}
+  .bag-item.used .bag-dates{color:#8aaa8a;}
+  .used-badge{font-size:0.7rem;background:#e8f5e8;color:#5a8a5a;border-radius:20px;padding:2px 10px;font-weight:500;white-space:nowrap;}
+  .bag-actions{display:flex;gap:6px;flex-shrink:0;}
+  .empty-state{text-align:center;padding:40px 20px;color:#c4a090;}
+  .empty-state .icon{font-size:2.5rem;margin-bottom:10px;}
+  .empty-state p{font-size:0.9rem;}
+  .pagination{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:16px;}
+  .page-btn{padding:6px 14px;border-radius:50px;border:1.5px solid #ead5cc;background:white;font-family:'DM Sans',sans-serif;font-size:0.8rem;color:var(--warm-brown);cursor:pointer;transition:all 0.15s;}
+  .page-btn:hover:not(:disabled){background:var(--soft-pink);}
+  .page-btn:disabled{opacity:0.35;cursor:default;}
+  .page-info{font-size:0.8rem;color:#b08070;}
+  .modal-overlay{position:fixed;inset:0;background:rgba(74,44,36,0.35);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px;backdrop-filter:blur(2px);}
+  .modal{background:white;border-radius:20px;padding:28px 24px;width:100%;max-width:360px;box-shadow:0 8px 40px rgba(74,44,36,0.2);}
+  .modal h3{font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--warm-brown);margin-bottom:6px;}
+  .modal p{font-size:0.85rem;color:#b08070;margin-bottom:18px;}
+  .modal-actions{display:flex;gap:10px;margin-top:18px;}
+  .btn-cancel{flex:1;background:#f0e8e4;color:var(--warm-brown);justify-content:center;}
+  .btn-cancel:hover{background:#e8ddd8;}
+  .btn-confirm{flex:1;background:var(--sky);color:#3a6a8a;justify-content:center;}
+  .btn-confirm:hover{background:#90c0d8;}
+  .import-note{font-size:0.78rem;color:#b08070;margin-top:10px;line-height:1.5;background:var(--cream);border-radius:10px;padding:10px 12px;}
+  .import-note strong{color:var(--warm-brown);}
+  .import-result{margin-top:12px;font-size:0.85rem;padding:10px 14px;border-radius:10px;display:none;}
+  .import-result.success{background:#e8f5e8;color:#3a6a3a;}
+  .import-result.error{background:#fce8e8;color:#8a3a3a;}
+  .hidden{display:none!important;}
+  #fileInput{display:none;}
+  @media(max-width:480px){.summary-row{gap:8px;}.stat-value{font-size:1.4rem;}.form-row{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="logo-icon">🍼</span>
+    <h1>Milk Stash</h1>
+    <p>Your freezer, organized with love</p>
+  </header>
+
+  <!-- Sync status -->
+  <div class="sync-bar loading" id="syncBar">
+    <span class="sync-dot"></span>
+    <span id="syncMsg">Connecting to cloud...</span>
+  </div>
+
+  <div class="summary-row">
+    <div class="stat-card"><div class="stat-value" id="totalOz">—</div><div class="stat-label">oz available</div></div>
+    <div class="stat-card"><div class="stat-value" id="totalBags">—</div><div class="stat-label">bags left</div></div>
+    <div class="stat-card"><div class="stat-value" id="usedBags">—</div><div class="stat-label">bags used</div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">➕ Add a Bag</div>
+    <div class="form-row">
+      <div class="form-group"><label>Date Pumped</label><input type="date" id="pumpDate"></div>
+      <div class="form-group"><label>Ounces</label><input type="number" id="ozAmount" min="0.5" max="20" step="0.5" placeholder="e.g. 3.5"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group full"><label>Notes (optional)</label><input type="text" id="notes" placeholder="e.g. morning pump, hindmilk..."></div>
+    </div>
+    <button class="btn btn-primary" onclick="addBag()">Add to Stash</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title-row">
+      <div class="card-title">❄️ Freezer Stash</div>
+      <button class="btn btn-import" onclick="openImportModal()">📥 Import Spreadsheet</button>
+    </div>
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="setFilter('available',this)">Available</button>
+      <button class="filter-btn" onclick="setFilter('used',this)">Used</button>
+      <button class="filter-btn" onclick="setFilter('all',this)">All Bags</button>
+    </div>
+    <div class="bag-list" id="bagList">
+      <div class="empty-state"><div class="icon">🧊</div><p>Loading your stash...</p></div>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- Use Bag Modal -->
+<div class="modal-overlay hidden" id="useModal">
+  <div class="modal">
+    <h3>Mark as Used</h3>
+    <p id="modalDesc"></p>
+    <div class="form-group"><label>Date Used</label><input type="date" id="useDate"></div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal('useModal')">Cancel</button>
+      <button class="btn btn-confirm" onclick="confirmUse()">Mark Used ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay hidden" id="importModal">
+  <div class="modal">
+    <h3>📥 Import Spreadsheet</h3>
+    <p>Upload your Excel file (.xlsx). Your current data will be replaced.</p>
+    <div class="form-group">
+      <label>Select your .xlsx file</label>
+      <input type="file" id="fileInput" accept=".xlsx">
+      <button class="btn btn-import" style="width:100%;justify-content:center;margin-top:8px;" onclick="document.getElementById('fileInput').click()">Choose File</button>
+      <div id="fileName" style="font-size:0.8rem;color:#b08070;margin-top:6px;text-align:center;"></div>
+    </div>
+    <div class="import-note">
+      <strong>How your spreadsheet is read:</strong><br>
+      • Red-highlighted cells → bag marked as Used<br>
+      • Grey-highlighted rows → skipped (no pump day)<br>
+      • Each filled cell in columns B–F = one bag
+    </div>
+    <div class="import-result" id="importResult"></div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal('importModal')">Cancel</button>
+      <button class="btn btn-confirm" id="importConfirmBtn" onclick="confirmImport()" disabled style="opacity:0.4;">Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js";
+import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch, serverTimestamp, query, orderBy }
+  from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
+
+// SheetJS for Excel import
+const xlsxScript = document.createElement('script');
+xlsxScript.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+document.head.appendChild(xlsxScript);
+
+// ── Firebase init ──────────────────────────────────────
+const firebaseConfig = {
+  apiKey: "AIzaSyDoApfCmA_jDfIFXnA78x2fz3cdDwV526c",
+  authDomain: "book-tracker-ah91.firebaseapp.com",
+  projectId: "book-tracker-ah91",
+  storageBucket: "book-tracker-ah91.firebasestorage.app",
+  messagingSenderId: "512092212283",
+  appId: "1:512092212283:web:7558c3eb9df4fe7cd4201e",
+  measurementId: "G-HL8DBNDPB4"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const COLL = 'milkStash';
+
+// ── State ──────────────────────────────────────────────
+let bags = [];
+let currentFilter = 'available';
+let pendingUseId = null;
+let currentPage = 1;
+let pendingImportData = null;
+let dbReady = false;
+const PAGE_SIZE = 25;
+
+// ── Sync status UI ─────────────────────────────────────
+function setSyncStatus(state, msg) {
+  const bar = document.getElementById('syncBar');
+  const txt = document.getElementById('syncMsg');
+  bar.className = 'sync-bar ' + state;
+  txt.textContent = msg;
+}
+
+// ── Seed data (first-time load) ────────────────────────
+const SEED=[{"id":1,"date":"2025-03-15","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":2,"date":"2025-03-16","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":3,"date":"2025-03-17","oz":3.0,"notes":"","used":false,"usedDate":null},{"id":4,"date":"2025-03-18","oz":3.0,"notes":"","used":false,"usedDate":null},{"id":5,"date":"2025-03-19","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":6,"date":"2025-03-20","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":7,"date":"2025-03-20","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":8,"date":"2025-03-20","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":9,"date":"2025-03-22","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":10,"date":"2025-03-23","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":11,"date":"2025-03-24","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":12,"date":"2025-03-24","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":13,"date":"2025-03-25","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":14,"date":"2025-03-25","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":15,"date":"2025-03-26","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":16,"date":"2025-03-28","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":17,"date":"2025-03-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":18,"date":"2025-03-29","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":19,"date":"2025-03-29","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":20,"date":"2025-03-30","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":21,"date":"2025-03-30","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":22,"date":"2025-03-31","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":23,"date":"2025-03-31","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":24,"date":"2025-04-01","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":25,"date":"2025-04-02","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":26,"date":"2025-04-03","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":27,"date":"2025-04-03","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":28,"date":"2025-04-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":29,"date":"2025-04-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":30,"date":"2025-04-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":31,"date":"2025-04-04","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":32,"date":"2025-04-05","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":33,"date":"2025-04-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":34,"date":"2025-04-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":35,"date":"2025-04-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":36,"date":"2025-04-07","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":37,"date":"2025-04-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":38,"date":"2025-04-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":39,"date":"2025-04-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":40,"date":"2025-04-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":41,"date":"2025-04-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":42,"date":"2025-04-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":43,"date":"2025-04-10","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":44,"date":"2025-04-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":45,"date":"2025-04-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":46,"date":"2025-04-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":47,"date":"2025-04-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":48,"date":"2025-04-13","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":49,"date":"2025-04-13","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":50,"date":"2025-04-13","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":51,"date":"2025-04-14","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":52,"date":"2025-04-14","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":53,"date":"2025-04-14","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":54,"date":"2025-04-15","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":55,"date":"2025-04-15","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":56,"date":"2025-04-16","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":57,"date":"2025-04-16","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":58,"date":"2025-04-17","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":59,"date":"2025-04-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":60,"date":"2025-04-18","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":61,"date":"2025-04-18","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":62,"date":"2025-04-18","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":63,"date":"2025-04-19","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":64,"date":"2025-04-19","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":65,"date":"2025-04-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":66,"date":"2025-04-21","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":67,"date":"2025-04-21","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":68,"date":"2025-04-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":69,"date":"2025-04-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":70,"date":"2025-04-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":71,"date":"2025-04-23","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":72,"date":"2025-04-23","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":73,"date":"2025-04-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":74,"date":"2025-04-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":75,"date":"2025-04-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":76,"date":"2025-04-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":77,"date":"2025-04-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":78,"date":"2025-04-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":79,"date":"2025-04-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":80,"date":"2025-04-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":81,"date":"2025-04-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":82,"date":"2025-04-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":83,"date":"2025-04-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":84,"date":"2025-04-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":85,"date":"2025-04-26","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":86,"date":"2025-04-27","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":87,"date":"2025-04-27","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":88,"date":"2025-04-27","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":89,"date":"2025-04-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":90,"date":"2025-04-28","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":91,"date":"2025-04-29","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":92,"date":"2025-04-29","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":93,"date":"2025-04-30","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":94,"date":"2025-04-30","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":95,"date":"2025-05-01","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":96,"date":"2025-05-01","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":97,"date":"2025-05-02","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":98,"date":"2025-05-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":99,"date":"2025-05-03","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":100,"date":"2025-05-04","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":101,"date":"2025-05-04","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":102,"date":"2025-05-04","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":103,"date":"2025-05-05","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":104,"date":"2025-05-05","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":105,"date":"2025-05-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":106,"date":"2025-05-10","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":107,"date":"2025-05-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":108,"date":"2025-05-12","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":109,"date":"2025-05-13","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":110,"date":"2025-05-14","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":111,"date":"2025-05-15","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":112,"date":"2025-05-15","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":113,"date":"2025-05-16","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":114,"date":"2025-05-16","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":115,"date":"2025-05-17","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":116,"date":"2025-05-18","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":117,"date":"2025-05-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":118,"date":"2025-05-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":119,"date":"2025-05-24","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":120,"date":"2025-05-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":121,"date":"2025-05-25","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":122,"date":"2025-05-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":123,"date":"2025-05-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":124,"date":"2025-05-31","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":125,"date":"2025-06-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":126,"date":"2025-06-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":127,"date":"2025-06-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":128,"date":"2025-06-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":129,"date":"2025-06-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":130,"date":"2025-06-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":131,"date":"2025-06-04","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":132,"date":"2025-06-05","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":133,"date":"2025-06-05","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":134,"date":"2025-06-05","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":135,"date":"2025-06-05","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":136,"date":"2025-06-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":137,"date":"2025-06-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":138,"date":"2025-06-07","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":139,"date":"2025-06-11","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":140,"date":"2025-06-11","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":141,"date":"2025-06-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":142,"date":"2025-06-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":143,"date":"2025-06-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":144,"date":"2025-06-15","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":145,"date":"2025-06-15","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":146,"date":"2025-06-16","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":147,"date":"2025-06-16","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":148,"date":"2025-06-17","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":149,"date":"2025-06-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":150,"date":"2025-06-18","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":151,"date":"2025-06-18","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":152,"date":"2025-06-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":153,"date":"2025-06-24","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":154,"date":"2025-06-24","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":155,"date":"2025-06-25","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":156,"date":"2025-06-26","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":157,"date":"2025-06-26","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":158,"date":"2025-06-29","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":159,"date":"2025-06-29","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":160,"date":"2025-06-30","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":161,"date":"2025-06-30","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":162,"date":"2025-07-04","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":163,"date":"2025-07-04","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":164,"date":"2025-07-05","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":165,"date":"2025-07-05","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":166,"date":"2025-07-08","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":167,"date":"2025-07-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":168,"date":"2025-07-10","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":169,"date":"2025-07-11","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":170,"date":"2025-07-11","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":171,"date":"2025-07-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":172,"date":"2025-07-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":173,"date":"2025-07-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":174,"date":"2025-07-22","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":175,"date":"2025-07-22","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":176,"date":"2025-07-27","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":177,"date":"2025-07-27","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":178,"date":"2025-07-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":179,"date":"2025-07-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":180,"date":"2025-08-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":181,"date":"2025-08-16","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":182,"date":"2025-08-16","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":183,"date":"2025-08-19","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":184,"date":"2025-08-19","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":185,"date":"2025-08-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":186,"date":"2025-08-25","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":187,"date":"2025-08-27","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":188,"date":"2025-08-28","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":189,"date":"2025-08-29","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":190,"date":"2025-08-29","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":191,"date":"2025-08-30","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":192,"date":"2025-08-31","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":193,"date":"2025-09-01","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":194,"date":"2025-09-02","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":195,"date":"2025-09-02","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":196,"date":"2025-09-03","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":197,"date":"2025-09-03","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":198,"date":"2025-09-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":199,"date":"2025-09-03","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":200,"date":"2025-09-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":201,"date":"2025-09-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":202,"date":"2025-09-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":203,"date":"2025-09-08","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":204,"date":"2025-09-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":205,"date":"2025-09-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":206,"date":"2025-09-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":207,"date":"2025-09-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":208,"date":"2025-09-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":209,"date":"2025-09-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":210,"date":"2025-09-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":211,"date":"2025-09-11","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":212,"date":"2025-09-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":213,"date":"2025-09-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":214,"date":"2025-09-12","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":215,"date":"2025-09-13","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":216,"date":"2025-09-14","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":217,"date":"2025-09-14","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":218,"date":"2025-09-15","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":219,"date":"2025-09-15","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":220,"date":"2025-09-15","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":221,"date":"2025-09-16","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":222,"date":"2025-09-16","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":223,"date":"2025-09-16","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":224,"date":"2025-09-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":225,"date":"2025-09-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":226,"date":"2025-09-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":227,"date":"2025-09-17","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":228,"date":"2025-09-18","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":229,"date":"2025-09-18","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":230,"date":"2025-09-18","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":231,"date":"2025-09-19","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":232,"date":"2025-09-19","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":233,"date":"2025-09-19","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":234,"date":"2025-09-21","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":235,"date":"2025-09-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":236,"date":"2025-09-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":237,"date":"2025-09-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":238,"date":"2025-09-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":239,"date":"2025-09-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":240,"date":"2025-09-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":241,"date":"2025-09-24","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":242,"date":"2025-09-25","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":243,"date":"2025-09-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":244,"date":"2025-09-25","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":245,"date":"2025-09-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":246,"date":"2025-09-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":247,"date":"2025-09-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":248,"date":"2025-09-29","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":249,"date":"2025-09-29","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":250,"date":"2025-09-29","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":251,"date":"2025-09-30","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":252,"date":"2025-09-30","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":253,"date":"2025-09-30","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":254,"date":"2025-10-01","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":255,"date":"2025-10-01","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":256,"date":"2025-10-01","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":257,"date":"2025-10-02","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":258,"date":"2025-10-02","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":259,"date":"2025-10-02","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":260,"date":"2025-10-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":261,"date":"2025-10-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":262,"date":"2025-10-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":263,"date":"2025-10-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":264,"date":"2025-10-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":265,"date":"2025-10-07","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":266,"date":"2025-10-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":267,"date":"2025-10-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":268,"date":"2025-10-08","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":269,"date":"2025-10-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":270,"date":"2025-10-09","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":271,"date":"2025-10-09","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":272,"date":"2025-10-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":273,"date":"2025-10-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":274,"date":"2025-10-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":275,"date":"2025-10-10","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":276,"date":"2025-10-14","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":277,"date":"2025-10-15","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":278,"date":"2025-10-15","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":279,"date":"2025-10-15","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":280,"date":"2025-10-16","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":281,"date":"2025-10-16","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":282,"date":"2025-10-16","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":283,"date":"2025-10-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":284,"date":"2025-10-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":285,"date":"2025-10-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":286,"date":"2025-10-17","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":287,"date":"2025-10-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":288,"date":"2025-10-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":289,"date":"2025-10-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":290,"date":"2025-10-22","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":291,"date":"2025-10-24","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":292,"date":"2025-10-27","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":293,"date":"2025-10-27","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":294,"date":"2025-10-27","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":295,"date":"2025-10-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":296,"date":"2025-10-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":297,"date":"2025-10-28","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":298,"date":"2025-10-29","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":299,"date":"2025-10-29","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":300,"date":"2025-10-30","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":301,"date":"2025-10-30","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":302,"date":"2025-10-30","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":303,"date":"2025-10-31","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":304,"date":"2025-11-03","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":305,"date":"2025-11-04","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":306,"date":"2025-11-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":307,"date":"2025-11-05","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":308,"date":"2025-11-05","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":309,"date":"2025-11-06","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":310,"date":"2025-11-06","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":311,"date":"2025-11-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":312,"date":"2025-11-07","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":313,"date":"2025-11-07","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":314,"date":"2025-11-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":315,"date":"2025-11-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":316,"date":"2025-11-11","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":317,"date":"2025-11-11","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":318,"date":"2025-11-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":319,"date":"2025-11-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":320,"date":"2025-11-13","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":321,"date":"2025-11-13","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":322,"date":"2025-11-14","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":323,"date":"2025-11-14","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":324,"date":"2025-11-14","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":325,"date":"2025-11-17","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":326,"date":"2025-11-18","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":327,"date":"2025-11-18","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":328,"date":"2025-11-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":329,"date":"2025-11-21","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":330,"date":"2025-11-24","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":331,"date":"2025-11-24","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":332,"date":"2025-11-25","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":333,"date":"2025-11-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":334,"date":"2025-12-02","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":335,"date":"2025-12-02","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":336,"date":"2025-12-02","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":337,"date":"2025-12-03","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":338,"date":"2025-12-03","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":339,"date":"2025-12-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":340,"date":"2025-12-04","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":341,"date":"2025-12-04","oz":2.5,"notes":"","used":true,"usedDate":null},{"id":342,"date":"2025-12-05","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":343,"date":"2025-12-08","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":344,"date":"2025-12-09","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":345,"date":"2025-12-10","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":346,"date":"2025-12-12","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":347,"date":"2025-12-12","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":348,"date":"2025-12-18","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":349,"date":"2025-12-19","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":350,"date":"2025-12-22","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":351,"date":"2026-01-02","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":352,"date":"2026-01-06","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":353,"date":"2026-01-07","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":354,"date":"2026-01-08","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":355,"date":"2026-01-08","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":356,"date":"2026-01-09","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":357,"date":"2026-01-09","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":358,"date":"2026-01-10","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":359,"date":"2026-01-11","oz":3.0,"notes":"","used":true,"usedDate":null},{"id":360,"date":"2026-01-12","oz":6.5,"notes":"","used":true,"usedDate":null},{"id":361,"date":"2026-01-13","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":362,"date":"2026-01-14","oz":7.0,"notes":"","used":true,"usedDate":null},{"id":363,"date":"2026-01-15","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":364,"date":"2026-01-16","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":365,"date":"2026-01-19","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":366,"date":"2026-01-20","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":367,"date":"2026-01-21","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":368,"date":"2026-01-22","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":369,"date":"2026-01-23","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":370,"date":"2026-01-27","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":371,"date":"2026-01-28","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":372,"date":"2026-01-29","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":373,"date":"2026-01-30","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":374,"date":"2026-01-31","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":375,"date":"2026-02-02","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":376,"date":"2026-02-03","oz":5.0,"notes":"","used":true,"usedDate":null},{"id":377,"date":"2026-02-06","oz":2.0,"notes":"","used":true,"usedDate":null},{"id":378,"date":"2026-02-12","oz":3.5,"notes":"","used":true,"usedDate":null},{"id":379,"date":"2026-02-13","oz":5.5,"notes":"","used":true,"usedDate":null},{"id":380,"date":"2026-02-17","oz":6.0,"notes":"","used":true,"usedDate":null},{"id":381,"date":"2026-02-18","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":382,"date":"2026-02-19","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":383,"date":"2026-02-19","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":384,"date":"2026-02-20","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":385,"date":"2026-02-24","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":386,"date":"2026-02-25","oz":4.5,"notes":"","used":true,"usedDate":null},{"id":387,"date":"2026-02-26","oz":4.0,"notes":"","used":true,"usedDate":null},{"id":388,"date":"2026-03-03","oz":5.5,"notes":"","used":false,"usedDate":null},{"id":389,"date":"2026-03-04","oz":4.0,"notes":"","used":false,"usedDate":null},{"id":390,"date":"2026-03-04","oz":5.0,"notes":"","used":false,"usedDate":null},{"id":391,"date":"2026-03-05","oz":3.0,"notes":"","used":false,"usedDate":null},{"id":392,"date":"2026-03-05","oz":3.0,"notes":"","used":false,"usedDate":null},{"id":393,"date":"2026-03-09","oz":3.0,"notes":"","used":false,"usedDate":null},{"id":394,"date":"2026-03-09","oz":4.0,"notes":"","used":false,"usedDate":null},{"id":395,"date":"2026-03-10","oz":5.0,"notes":"","used":false,"usedDate":null},{"id":396,"date":"2026-03-11","oz":4.0,"notes":"","used":false,"usedDate":null},{"id":397,"date":"2026-03-11","oz":3.0,"notes":"","used":false,"usedDate":null}];
+
+// ── Helpers ────────────────────────────────────────────
+function todayStr(){return new Date().toISOString().split('T')[0];}
+function formatDate(str){if(!str)return'—';const[y,m,d]=str.split('-');return`${parseInt(m)}/${parseInt(d)}/${y.slice(2)}`;}
+
+document.getElementById('pumpDate').value=todayStr();
+document.getElementById('useDate').value=todayStr();
+
+// ── Firestore: real-time listener ──────────────────────
+// Each bag is its own Firestore document: milkStash/{bag.id}
+const collRef = collection(db, COLL);
+
+onSnapshot(collRef, (snapshot) => {
+  bags = snapshot.docs.map(d => ({ ...d.data(), id: d.id }));
+  // Sort by date pumped
+  bags.sort((a,b) => String(a.date).localeCompare(String(b.date)));
+  dbReady = true;
+  setSyncStatus('synced', 'Synced to cloud ✓');
+  render();
+}, (err) => {
+  console.error('Firestore error:', err);
+  setSyncStatus('error', 'Cloud sync error — working offline');
+});
+
+// ── Seed Firestore on first open (if empty) ─────────────
+// We check after a short delay to let the listener fire first
+setTimeout(async () => {
+  if (!dbReady) return; // still loading
+  if (bags.length === 0) {
+    setSyncStatus('syncing', 'Loading your stash for the first time…');
+    try {
+      // Firestore batch writes have a 500 doc limit — chunk into batches of 400
+      const chunks = [];
+      for(let i=0;i<SEED.length;i+=400) chunks.push(SEED.slice(i,i+400));
+      for(const chunk of chunks){
+        const batch=writeBatch(db);
+        chunk.forEach(bag=>{
+          const ref=doc(db,COLL,String(bag.id));
+          batch.set(ref,{date:bag.date,oz:bag.oz,notes:bag.notes,used:bag.used,usedDate:bag.usedDate});
+        });
+        await batch.commit();
+      }
+      setSyncStatus('synced','Stash loaded & synced ✓');
+    } catch(e){
+      console.error('Seed error:',e);
+      setSyncStatus('error','Could not seed data');
+    }
+  }
+}, 3000);
+
+// ── Write a single bag to Firestore ────────────────────
+async function saveBag(bag) {
+  setSyncStatus('syncing','Saving…');
+  try {
+    await setDoc(doc(db, COLL, String(bag.id)), {
+      date: bag.date, oz: bag.oz, notes: bag.notes,
+      used: bag.used, usedDate: bag.usedDate || null
+    });
+    setSyncStatus('synced','Synced to cloud ✓');
+  } catch(e) {
+    console.error(e);
+    setSyncStatus('error','Save failed — check connection');
+  }
+}
+
+// ── Delete a bag from Firestore ────────────────────────
+async function removeBag(id) {
+  setSyncStatus('syncing','Deleting…');
+  try {
+    await deleteDoc(doc(db, COLL, String(id)));
+    setSyncStatus('synced','Synced to cloud ✓');
+  } catch(e) {
+    console.error(e);
+    setSyncStatus('error','Delete failed');
+  }
+}
+
+// ── Add Bag ────────────────────────────────────────────
+let pendingUseIdVal = null;
+let pendingImportDataVal = null;
+let currentFilterVal = 'available';
+let currentPageVal = 1;
+const PAGE_SIZE_VAL = 25;
+
+window.addBag = async function() {
+  const date=document.getElementById('pumpDate').value;
+  const oz=parseFloat(document.getElementById('ozAmount').value);
+  const notes=document.getElementById('notes').value.trim();
+  if(!date){alert('Please enter the date pumped.');return;}
+  if(!oz||oz<=0){alert('Please enter a valid ounce amount.');return;}
+  const newBag={id:Date.now(),date,oz,notes,used:false,usedDate:null};
+  await saveBag(newBag);
+  document.getElementById('ozAmount').value='';
+  document.getElementById('notes').value='';
+  document.getElementById('pumpDate').value=todayStr();
+};
+
+window.deleteBag = async function(id) {
+  if(!confirm('Remove this bag from your stash?'))return;
+  await removeBag(id);
+};
+
+// ── Use Modal ──────────────────────────────────────────
+window.openUseModal = function(id) {
+  const bag=bags.find(b=>String(b.id)===String(id));
+  pendingUseIdVal=id;
+  document.getElementById('modalDesc').textContent=`${bag.oz} oz pumped on ${formatDate(bag.date)}`;
+  document.getElementById('useDate').value=todayStr();
+  document.getElementById('useModal').classList.remove('hidden');
+};
+
+window.closeModal = function(id) {
+  document.getElementById(id).classList.add('hidden');
+  pendingUseIdVal=null;pendingImportDataVal=null;
+};
+
+window.confirmUse = async function() {
+  const usedDate=document.getElementById('useDate').value;
+  if(!usedDate){alert('Please enter a date used.');return;}
+  const bag=bags.find(b=>String(b.id)===String(pendingUseIdVal));
+  if(bag){
+    bag.used=true; bag.usedDate=usedDate;
+    await saveBag(bag);
+  }
+  closeModal('useModal');
+};
+
+// ── Import ─────────────────────────────────────────────
+window.openImportModal = function() {
+  document.getElementById('fileName').textContent='';
+  document.getElementById('importResult').style.display='none';
+  document.getElementById('importConfirmBtn').disabled=true;
+  document.getElementById('importConfirmBtn').style.opacity='0.4';
+  document.getElementById('fileInput').value='';
+  pendingImportDataVal=null;
+  document.getElementById('importModal').classList.remove('hidden');
+};
+
+document.getElementById('fileInput').addEventListener('change',function(e){
+  const file=e.target.files[0];if(!file)return;
+  document.getElementById('fileName').textContent='📄 '+file.name;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    try{
+      const data=new Uint8Array(ev.target.result);
+      const wb=XLSX.read(data,{type:'array',cellStyles:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const parsed=parseSheet(ws);
+      pendingImportDataVal=parsed;
+      const r=document.getElementById('importResult');
+      r.style.display='block';r.className='import-result success';
+      r.textContent=`✓ Found ${parsed.length} bags (${parsed.filter(b=>!b.used).length} available). Click Import to load.`;
+      document.getElementById('importConfirmBtn').disabled=false;
+      document.getElementById('importConfirmBtn').style.opacity='1';
+    }catch(err){
+      const r=document.getElementById('importResult');
+      r.style.display='block';r.className='import-result error';
+      r.textContent='✕ Could not read file. Make sure it\'s your .xlsx spreadsheet.';
+    }
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function parseSheet(ws){
+  const RED='FFEA9999',GREY='FF999999';
+  const range=XLSX.utils.decode_range(ws['!ref']);
+  const newBags=[];let id=1;
+  for(let r=3;r<=range.e.r;r++){
+    const dateCell=ws[XLSX.utils.encode_cell({r,c:0})];
+    if(!dateCell||dateCell.v==null)continue;
+    let dateStr;
+    if(typeof dateCell.v==='number'){const d=XLSX.SSF.parse_date_code(dateCell.v);if(!d)continue;dateStr=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;}
+    else continue;
+    const fc=ws[XLSX.utils.encode_cell({r,c:1})];
+    if(fc&&fc.s&&fc.s.fgColor&&fc.s.fgColor.rgb===GREY)continue;
+    for(let c=1;c<=5;c++){
+      const cell=ws[XLSX.utils.encode_cell({r,c})];
+      if(!cell||typeof cell.v!=='number')continue;
+      const fill=cell.s&&cell.s.fgColor&&cell.s.fgColor.rgb;
+      newBags.push({id:id++,date:dateStr,oz:cell.v,notes:'',used:fill===RED,usedDate:null});
+    }
+  }
+  return newBags;
+}
+
+window.confirmImport = async function() {
+  if(!pendingImportDataVal)return;
+  const newBags=pendingImportDataVal;
+  closeModal('importModal');
+  setSyncStatus('syncing',`Uploading ${newBags.length} bags to cloud…`);
+  try {
+    // Delete all existing docs first, then write new ones
+    const delBatch=writeBatch(db);
+    bags.forEach(b=>delBatch.delete(doc(db,COLL,String(b.id))));
+    await delBatch.commit();
+    // Write new in chunks of 400
+    const chunks=[];
+    for(let i=0;i<newBags.length;i+=400)chunks.push(newBags.slice(i,i+400));
+    for(const chunk of chunks){
+      const batch=writeBatch(db);
+      chunk.forEach(bag=>{
+        batch.set(doc(db,COLL,String(bag.id)),{date:bag.date,oz:bag.oz,notes:bag.notes,used:bag.used,usedDate:bag.usedDate||null});
+      });
+      await batch.commit();
+    }
+    setSyncStatus('synced','Import complete & synced ✓');
+  } catch(e){
+    console.error(e);
+    setSyncStatus('error','Import failed — check connection');
+  }
+};
+
+// ── Filter & Page ──────────────────────────────────────
+window.setFilter = function(f,btn) {
+  currentFilterVal=f;currentPageVal=1;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');render();
+};
+window.changePage = function(p) {
+  currentPageVal=p;render();
+  document.querySelector('.card:last-child').scrollIntoView({behavior:'smooth',block:'start'});
+};
+
+// ── Render ─────────────────────────────────────────────
+function render(){
+  const available=bags.filter(b=>!b.used);
+  const used=bags.filter(b=>b.used);
+  const totalOz=available.reduce((s,b)=>s+(parseFloat(b.oz)||0),0);
+  document.getElementById('totalOz').textContent=Number.isInteger(totalOz)?totalOz:totalOz.toFixed(1);
+  document.getElementById('totalBags').textContent=available.length;
+  document.getElementById('usedBags').textContent=used.length;
+
+  let display=currentFilterVal==='available'?available:currentFilterVal==='used'?[...used].reverse():[...bags].reverse();
+  const totalPages=Math.max(1,Math.ceil(display.length/PAGE_SIZE_VAL));
+  if(currentPageVal>totalPages)currentPageVal=totalPages;
+  const start=(currentPageVal-1)*PAGE_SIZE_VAL;
+  const pageBags=display.slice(start,start+PAGE_SIZE_VAL);
+  const list=document.getElementById('bagList');
+
+  if(display.length===0){
+    const msgs={available:'No available bags — time to pump! 💪',used:'No used bags yet.',all:'No bags yet!'};
+    list.innerHTML=`<div class="empty-state"><div class="icon">🧊</div><p>${msgs[currentFilterVal]}</p></div>`;
+    document.getElementById('pagination').innerHTML='';return;
+  }
+  list.innerHTML=pageBags.map(bag=>`
+    <div class="bag-item ${bag.used?'used':''}">
+      <div class="bag-info">
+        <div class="bag-oz">${bag.oz} oz</div>
+        <div class="bag-dates">
+          <span>Pumped: ${formatDate(bag.date)}</span>
+          ${bag.used&&bag.usedDate?`<span>Used: ${formatDate(bag.usedDate)}</span>`:''}
+          ${bag.notes?`<span>📝 ${bag.notes}</span>`:''}
+        </div>
+      </div>
+      ${bag.used?'<span class="used-badge">✓ Used</span>':''}
+      <div class="bag-actions">
+        ${!bag.used?`<button class="btn btn-use" onclick="openUseModal('${bag.id}')">Used</button>`:''}
+        <button class="btn btn-delete" onclick="deleteBag('${bag.id}')">✕</button>
+      </div>
+    </div>`).join('');
+
+  const pag=document.getElementById('pagination');
+  if(totalPages<=1){pag.innerHTML='';return;}
+  pag.innerHTML=`<button class="page-btn" onclick="changePage(${currentPageVal-1})" ${currentPageVal===1?'disabled':''}>← Prev</button><span class="page-info">Page ${currentPageVal} of ${totalPages} · ${display.length} bags</span><button class="page-btn" onclick="changePage(${currentPageVal+1})" ${currentPageVal===totalPages?'disabled':''}>Next →</button>`;
+}
+
+['useModal','importModal'].forEach(id=>{
+  document.getElementById(id).addEventListener('click',function(e){if(e.target===this)closeModal(id);});
+});
+</script>
+</body>
+</html>
