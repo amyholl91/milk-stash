@@ -51,6 +51,9 @@
   .btn-delete:hover{background:#f5c6c6;}
   .btn-import{background:#f0f8ec;color:#5a8a4a;font-size:0.82rem;padding:8px 16px;border:1.5px solid #c8e0be;}
   .btn-import:hover{background:#e0f0d8;}
+  .btn-edit-note{background:#fdf0e8;color:#a06030;font-size:0.8rem;padding:6px 10px;border:none;}
+  .btn-edit-note:hover{background:#f5e0cc;}
+  .note-tag{display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;background:#fff3e8;color:#a06030;border-radius:20px;padding:2px 9px;margin-top:4px;font-style:italic;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .filter-bar{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap;align-items:center;}
   .filter-btn{padding:6px 14px;border-radius:50px;border:1.5px solid #ead5cc;background:white;font-family:'DM Sans',sans-serif;font-size:0.8rem;color:var(--warm-brown);cursor:pointer;transition:all 0.15s;}
   .filter-btn.active{background:var(--warm-brown);color:white;border-color:var(--warm-brown);}
@@ -174,6 +177,22 @@
     <div class="modal-actions">
       <button class="btn btn-cancel" onclick="closeModal('importModal')">Cancel</button>
       <button class="btn btn-confirm" id="importConfirmBtn" onclick="confirmImport()" disabled style="opacity:0.4;">Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Note Modal -->
+<div class="modal-overlay hidden" id="editNoteModal">
+  <div class="modal">
+    <h3>✏️ Edit Note</h3>
+    <p id="editNoteDesc"></p>
+    <div class="form-group">
+      <label>Note</label>
+      <input type="text" id="editNoteInput" placeholder="e.g. colostrum — for sick days only" maxlength="200">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-cancel" onclick="closeModal('editNoteModal')">Cancel</button>
+      <button class="btn btn-confirm" onclick="confirmEditNote()">Save Note</button>
     </div>
   </div>
 </div>
@@ -335,7 +354,23 @@ window.openUseModal = function(id) {
 
 window.closeModal = function(id) {
   document.getElementById(id).classList.add('hidden');
-  pendingUseIdVal=null;pendingImportDataVal=null;
+  pendingUseIdVal=null;pendingImportDataVal=null;pendingEditNoteId=null;
+};
+
+let pendingEditNoteId = null;
+window.openEditNoteModal = function(id) {
+  const bag=bags.find(b=>String(b.id)===String(id));
+  pendingEditNoteId=id;
+  document.getElementById('editNoteDesc').textContent=`${bag.oz} oz · Pumped ${formatDate(bag.date)}`;
+  document.getElementById('editNoteInput').value=bag.notes||'';
+  document.getElementById('editNoteModal').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('editNoteInput').focus(),100);
+};
+window.confirmEditNote = async function() {
+  const note=document.getElementById('editNoteInput').value.trim();
+  const bag=bags.find(b=>String(b.id)===String(pendingEditNoteId));
+  if(bag){ bag.notes=note; await saveBag(bag); }
+  closeModal('editNoteModal');
 };
 
 window.confirmUse = async function() {
@@ -473,11 +508,12 @@ function render(){
         <div class="bag-dates">
           <span>Pumped: ${formatDate(bag.date)}</span>
           ${bag.used&&bag.usedDate?`<span>Used: ${formatDate(bag.usedDate)}</span>`:''}
-          ${bag.notes?`<span>📝 ${bag.notes}</span>`:''}
         </div>
+        ${bag.notes?`<div class="note-tag">📝 ${bag.notes}</div>`:''}
       </div>
       ${bag.used?'<span class="used-badge">✓ Used</span>':''}
       <div class="bag-actions">
+        <button class="btn btn-edit-note" onclick="openEditNoteModal('${bag.id}')" title="Edit note">✏️</button>
         ${!bag.used?`<button class="btn btn-use" onclick="openUseModal('${bag.id}')">Used</button>`:''}
         <button class="btn btn-delete" onclick="deleteBag('${bag.id}')">✕</button>
       </div>
@@ -488,7 +524,7 @@ function render(){
   pag.innerHTML=`<button class="page-btn" onclick="changePage(${currentPageVal-1})" ${currentPageVal===1?'disabled':''}>← Prev</button><span class="page-info">Page ${currentPageVal} of ${totalPages} · ${display.length} bags</span><button class="page-btn" onclick="changePage(${currentPageVal+1})" ${currentPageVal===totalPages?'disabled':''}>Next →</button>`;
 }
 
-['useModal','importModal'].forEach(id=>{
+['useModal','importModal','editNoteModal'].forEach(id=>{
   document.getElementById(id).addEventListener('click',function(e){if(e.target===this)closeModal(id);});
 });
 </script>
